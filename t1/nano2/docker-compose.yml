@@ -1,0 +1,37 @@
+services:
+  nano2:
+    container_name: nano2
+    build: .
+    ports:
+      - "5001:80"
+    volumes:
+      - ./app:/code/app
+    env_file:
+      - .env
+    depends_on:
+      db2:
+        condition: service_healthy
+  
+  db2:
+    container_name: db_nano2
+    image: postgres:16-alpine
+    restart: always
+    env_file:
+      - .env
+    volumes:
+      - postgres_db2:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "5433:5432"
+
+volumes:
+  postgres_db2:
+
+networks:
+  default:
+    name: tarea1
+    external: true

@@ -1,0 +1,98 @@
+services:
+  nano1: 
+    container_name: nano1
+    build: ./nano1
+    ports: 
+      - "5000:80"
+    volumes: 
+      - ./nano1/app:/code/app
+    env_file:
+      - ./nano1/.env
+    depends_on:
+      db:
+        condition: service_healthy
+
+  nano2:
+    container_name: nano2
+    build: ./nano2
+    ports:
+      - "5001:80"
+    volumes:
+      - ./nano2/app:/code/app
+    env_file:
+      - ./nano2/.env
+    depends_on:
+      db2:
+        condition: service_healthy
+
+  db:
+    container_name: db_nano1
+    image: postgres:16-alpine
+    restart: always
+    env_file:
+      - ./nano1/.env
+    volumes:
+      - postgresdb:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "5432:5432"
+    
+  db2:
+    container_name: db_nano2
+    image: postgres:16-alpine
+    restart: always
+    env_file:
+      - ./nano2/.env
+    volumes:
+      - postgres_db2:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "5433:5432"
+
+  loki:
+    image: grafana/loki:latest
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yaml
+    volumes:
+      - loki_data:/loki
+
+  promtail:
+    image: grafana/promtail:latest
+    ports:
+      - "9080:9080"
+    volumes:
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./logs/promtail-config.yml:/etc/promtail/config.yml:ro
+    command: -config.file=/etc/promtail/config.yml
+    depends_on:
+      - loki
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - loki
+  
+volumes:
+  postgresdb:
+  postgres_db2:
+  loki_data:
+  grafana_data:
+
+networks:
+  default:
+    name: tarea1
+    external: true
